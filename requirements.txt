@@ -1,0 +1,16 @@
+# Core inference — HuggingFace Transformers (replaces llama-cpp-python)
+transformers>=4.45.0
+accelerate>=0.30.0
+bitsandbytes>=0.43.0   # 4-bit quantization for T4 / consumer GPUs
+
+# Image loading
+Pillow>=10.0.0
+
+# Model download helper
+huggingface-hub>=0.24.0
+
+# Colab install command:
+#   pip install transformers accelerate bitsandbytes Pillow huggingface-hub -q
+pandas 
+openpyxl 
+requests
