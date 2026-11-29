@@ -1,3 +1,17 @@
 models/
 __pycache__/
 *.pyc
+
+# Never commit real identity documents or submission data.
+*.xlsx
+*.xls
+*.csv
+*_results.json
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.pdf
+# ...except the synthetic sample document
+!samples/*.png

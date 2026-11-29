@@ -1,16 +1,16 @@
-# Core inference — HuggingFace Transformers (replaces llama-cpp-python)
+# PyTorch is not listed: install the CUDA build for your platform first,
+# from https://pytorch.org/get-started/locally/ (Google Colab already has it).
+
+# Inference: Hugging Face Transformers + 4-bit quantisation
 transformers>=4.45.0
 accelerate>=0.30.0
-bitsandbytes>=0.43.0   # 4-bit quantization for T4 / consumer GPUs
+bitsandbytes>=0.43.0   # 4-bit quantisation for T4 / consumer GPUs
+huggingface-hub>=0.24.0
 
 # Image loading
 Pillow>=10.0.0
 
-# Model download helper
-huggingface-hub>=0.24.0
-
-# Colab install command:
-#   pip install transformers accelerate bitsandbytes Pillow huggingface-hub -q
-pandas 
-openpyxl 
+# Batch processing (process_submissions.py)
+pandas
+openpyxl
 requests

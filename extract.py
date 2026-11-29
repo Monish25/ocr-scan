@@ -57,7 +57,7 @@ Output a single raw JSON object. No prose, no markdown, no explanation. Start yo
 {{"id_type": "<driving_license|voter_id|pan_card|electricity_bill|unknown>", "address": "<full address as printed or null>", "confidence": <0.0-1.0>, "warnings": []}}"""
 
 
-def load_model(model_id: str, load_in_4bit: bool = True):
+def load_model(model_id: str = _DEFAULT_MODEL, load_in_4bit: bool = True):
     import torch
     from transformers import MllamaForConditionalGeneration, AutoProcessor, BitsAndBytesConfig
 

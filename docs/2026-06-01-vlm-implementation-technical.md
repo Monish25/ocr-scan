@@ -1,7 +1,7 @@
 # VLM Address Extraction — Technical Documentation
 
 **Date:** June 2026  
-**Scope:** `vlm/` module — Meta Llama 3.2-11B Vision implementation  
+**Scope:** `extract.py` / `process_submissions.py` — Meta Llama 3.2-11B Vision implementation  
 **Status:** POC / Active Development  
 
 ---
@@ -16,7 +16,7 @@ This module extracts structured address information from Indian identity documen
 - PAN Card
 - Electricity Bill (TNEB, BESCOM, etc.)
 
-**Supported languages:** English, Tamil (and other South Asian scripts natively)
+**Supported languages:** English. Meta's model card lists English as the only officially supported language for image+text tasks. Tamil and other Indian-script content is best-effort and has not been benchmarked.
 
 ---
 
@@ -28,8 +28,8 @@ This module extracts structured address information from Indian identity documen
      ▼
 [extract.py]
      │
-     ├─ Encodes image as base64
-     ├─ Builds chat message with system prompt + image + extraction prompt
+     ├─ Loads the image with Pillow (RGB)
+     ├─ Builds a user chat message: image + extraction prompt (processor chat template)
      ├─ Calls MllamaForConditionalGeneration.generate()
      └─ Parses JSON from model response
      │
@@ -46,7 +46,7 @@ This module extracts structured address information from Indian identity documen
 **Key design decisions:**
 - No OCR step — the model reads the image directly. This eliminates OCR error propagation and handles degraded/blurry images more robustly.
 - No preprocessing pipeline — the model handles orientation, contrast, and layout natively.
-- Greedy decoding (`do_sample=False`, `temperature=0`) for deterministic, reproducible outputs.
+- Greedy decoding (`do_sample=False`, `max_new_tokens=512`) for deterministic, reproducible outputs.
 - JSON extracted with a three-pass parser that handles prose-wrapped responses from the model.
 
 ---
@@ -54,12 +54,13 @@ This module extracts structured address information from Indian identity documen
 ## 3. File Structure
 
 ```
-vlm/
-├── extract.py          — Main inference script
-├── download_model.py   — GGUF model downloader (legacy, not used by extract.py)
-├── requirements.txt    — Python dependencies
-├── models/             — Model weight cache (gitignored)
-└── .gitignore
+ocr-scan/
+├── extract.py              — Main inference script (CLI + importable functions)
+├── process_submissions.py  — xlsx + Google Drive batch runner
+├── samples/                — Synthetic sample document and its generator
+├── download_model.py       — GGUF model downloader (legacy, not used by extract.py)
+├── requirements.txt        — Python dependencies (install PyTorch separately)
+└── .gitignore              — Also blocks real documents / spreadsheets from being committed
 ```
 
 ---
@@ -94,7 +95,7 @@ pip install transformers accelerate bitsandbytes Pillow huggingface-hub
 | **Default quantisation** | 4-bit (bnb) — pre-quantised in the default repo |
 | **VRAM required (4-bit)** | ~7 GB |
 | **VRAM required (BF16)** | ~22 GB |
-| **Licence** | Meta Llama 3.2 Community Licence (commercial use permitted) |
+| **Licence** | Meta Llama 3.2 Community Licence + Acceptable Use Policy (commercial use permitted under its terms; multimodal-model rights are not granted to EU-domiciled individuals or EU-based companies) |
 | **Access** | Public — no HuggingFace token required for `unsloth` repo |
 
 ---
@@ -105,30 +106,28 @@ pip install transformers accelerate bitsandbytes Pillow huggingface-hub
 
 ```bash
 # Image mode — model reads the document photograph directly
-python vlm/extract.py --image images/front_of_id.jpg
+python extract.py --image samples/sample_electricity_bill.png
 
 # Text mode — pass pre-extracted OCR text (debug / testing only)
-python vlm/extract.py --text "Name: John Doe\nAddress: 12 Anna Nagar, Chennai 600040"
+python extract.py --text "Service Address: NO 18, SAMPLE STREET, EXAMPLE NAGAR, COIMBATORE - 641000"
 
-# Override model
-python vlm/extract.py --image images/front_of_id.jpg \
-    --model unsloth/Llama-3.2-11B-Vision-Instruct
-
-# Full precision — A100/H100 only
-python vlm/extract.py --image images/front_of_id.jpg --no-4bit
+# Full precision — needs a non-quantised model and ~22 GB VRAM (A100/H100);
+# --no-4bit has no effect on the default pre-quantised model
+python extract.py --image samples/sample_electricity_bill.png \
+    --model unsloth/Llama-3.2-11B-Vision-Instruct --no-4bit
 ```
 
 ### Programmatic (notebook / server)
 
 ```python
-from vlm.extract import load_model, extract_from_image, extract_from_text
+from extract import load_model, extract_from_image, extract_from_text
 
-# Load once — keep in memory between calls
-model, processor = load_model("unsloth/Llama-3.2-11B-Vision-Instruct-bnb-4bit")
+# Load once — keep in memory between calls (defaults to the 4-bit model)
+model, processor = load_model()
 
 # Call repeatedly without reloading
-result = extract_from_image(model, processor, "images/front_of_id.jpg")
-result = extract_from_image(model, processor, "images/voter_id.jpg")
+result = extract_from_image(model, processor, "samples/sample_electricity_bill.png")
+result = extract_from_image(model, processor, "path/to/voter_id_back.jpg")
 ```
 
 ---
@@ -245,6 +244,8 @@ The model stays in GPU memory for the lifetime of the runtime session. No reload
 | **Confidence calibration** | The model's self-reported confidence is not statistically calibrated. Use it as a relative signal, not an absolute probability. A threshold of 0.6 is a reasonable starting point for routing to manual review. |
 | **Handwritten addresses** | Not tested. Performance on handwritten content is unknown. |
 | **Non-Indian documents** | Prompts and classification labels are tuned for Indian identity documents only. |
+| **Non-English scripts** | English is the only officially supported language for image+text in Llama 3.2 Vision. Tamil and other Indian scripts are best-effort and unbenchmarked. |
+| **PAN cards** | PAN cards carry no address; expect `address: null`. |
 | **Inference time** | First call after load: 5–15s on T4. Subsequent calls: 3–8s. Not suitable for real-time interactive flows without a persistent server. |
 
 ---
@@ -275,6 +276,4 @@ Aadhaar rejection, if required, should be implemented as a post-processing gate 
 
 ---
 
-*Related documents:*  
-*— Management pitch: `2026-06-01-llama-vision-management-pitch.md`*  
-*— Design ideation (all approaches): `2026-06-01-vlm-address-extraction-design.md`*
+*See the [README](../README.md) for the quick start, a worked sample and the hardware matrix.*

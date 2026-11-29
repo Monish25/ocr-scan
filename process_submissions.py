@@ -81,13 +81,13 @@ def download_drive_image(url: str, dest: Path) -> bool:
 
 def load_vlm(model_id: str, load_in_4bit: bool):
     sys.path.insert(0, str(Path(__file__).parent))
-    from vlm.extract import load_model
+    from extract import load_model
     return load_model(model_id, load_in_4bit=load_in_4bit)
 
 
 def run_extraction(model, processor, image_path: Path) -> dict:
     sys.path.insert(0, str(Path(__file__).parent))
-    from vlm.extract import extract_from_image
+    from extract import extract_from_image
     return extract_from_image(model, processor, str(image_path))
 
 
